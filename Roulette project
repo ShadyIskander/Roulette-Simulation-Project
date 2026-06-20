@@ -1,0 +1,105 @@
+simulate_betting_strategy <- function(initial_capital = 10000, initial_bet = 20, roulette_type = "American", rounds = 100, simulations = 1000, max_capital = 20000) {
+  # Ensure no parameters are negative
+  if (initial_capital < 0 || initial_bet < 0 || rounds < 0 || simulations < 0 || max_capital < 0) {
+    stop("Parameters should not be negative.")
+  }
+
+  # Ensure initial capital and initial bet do not exceed max capital
+  if (initial_capital > max_capital) {
+    stop("Initial capital exceeds max capital.")
+  }
+  if (initial_bet > max_capital) {
+    stop("Initial bet exceeds max capital.")
+  }
+  
+  # Function to simulate a single bet
+  single_bet <- function(bet, win_probability) {
+    outcome <- sample(c(0, 1), size = 1, prob = c(1 - win_probability, win_probability))
+    if (outcome == 1) {
+      return(bet)
+    } else {
+      return(-bet)
+    }
+  }
+  
+  # Function to simulate the Martingale strategy
+  martingale_strategy <- function(capital, initial_bet, win_probability, rounds, max_capital) {
+    balance <- capital
+    bet <- initial_bet
+    
+    for (i in 1:rounds) {
+      if (balance < bet || balance > max_capital) {
+        break
+      }
+      sb <- single_bet(bet, win_probability)
+      balance <- balance + sb
+      if (sb > 0) {
+        bet <- initial_bet
+      } else {
+        bet <- min(2 * bet, balance)  # Ensure bet doesn't exceed balance
+      }
+    }
+    
+    return(balance)
+  }
+  
+  # Function to simulate the Doubling strategy
+  doubling_strategy <- function(capital, initial_bet, win_probability, rounds, max_capital) {
+    balance <- capital
+    bet <- initial_bet
+    
+    for (i in 1:rounds) {
+      if (balance < bet || balance > max_capital) {
+        break
+      }
+      sb <- single_bet(bet, win_probability)
+      balance <- balance + sb
+      bet <- min(2 * bet, balance)  # Ensure bet doesn't exceed balance
+    }
+    
+    return(balance)
+  }
+  
+  # Set win probabilities based on the chosen roulette type
+  win_probability <- switch(tolower(roulette_type),
+                            "american" = 18/38,  # Probability of winning in American roulette
+                            "european" = 18/37,  # Probability of winning in European roulette
+                            stop("Invalid roulette type"))
+  
+  # Initialize variables to store simulation results
+  martingale_balances <- numeric(simulations)
+  doubling_balances <- numeric(simulations)
+  
+  # Run simulations for both strategies
+  for (s in 1:simulations) {
+    martingale_balances[s] <- martingale_strategy(initial_capital, initial_bet, win_probability, rounds, max_capital)
+    doubling_balances[s] <- doubling_strategy(initial_capital, initial_bet, win_probability, rounds, max_capital)
+  }
+  
+  # Calculate the probability of making a profit for each strategy
+  martingale_profit_probability <- sum(martingale_balances > initial_capital) / simulations
+  doubling_profit_probability <- sum(doubling_balances > initial_capital) / simulations
+  
+  # Determine the better strategy
+  better_strategy <- if (martingale_profit_probability > doubling_profit_probability) {
+    "Martingale"
+  } else if (doubling_profit_probability > martingale_profit_probability) {
+    "Doubling"
+  } else {
+    "Neither, both have the same profit probability"
+  }
+  
+  # Display results including probability of making a profit
+  
+  cat("Probability of making a profit under Martingale Strategy:", martingale_profit_probability, "\n")
+  cat("Probability of making a profit under Doubling Strategy:", doubling_profit_probability, "\n")
+  cat("Better strategy based on profit probability is:", better_strategy, "\n")
+  
+  # Plot the distribution of strategy balances after simulations
+  par(mfrow = c(2, 1))  # Set up the plot area to have 2 rows
+  hist(martingale_balances, main = paste("Distribution of Martingale Balances after", simulations, "Simulations"), xlab = "Balance", ylab = "Frequency", col = "lightblue", border = "black")
+  hist(doubling_balances, main = paste("Distribution of Doubling Balances after", simulations, "Simulations"), xlab = "Balance", ylab = "Frequency", col = "lightgreen", border = "black")
+}
+
+# Call the function with default parameters
+simulate_betting_strategy()
